@@ -1,0 +1,121 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model for authentication and authorization
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  name          String?
+  role          UserRole  @default(USER)
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  refreshTokens RefreshToken[]
+  scrapedData   ScrapedData[]
+  
+  @@index([email])
+}
+
+// Refresh token for JWT refresh functionality
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  @@index([userId])
+}
+
+// Scraped product data
+model ScrapedData {
+  id              String    @id @default(uuid())
+  title           String
+  description     String?
+  price           Float
+  originalPrice   Float?
+  currency        String    @default("IDR")
+  url             String    @unique
+  imageUrls       String[]  // Array of image URLs
+  marketplace     String    // e.g., 'tokopedia', 'shopee', 'tiktok_shop'
+  category        String?
+  sellerName      String?
+  sellerLocation  String?
+  rating          Float?
+  reviewCount     Int?
+  stock           Int?
+  isOnSale        Boolean   @default(false)
+  discount        Float?    // Discount percentage
+  scrapedAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  
+  @@index([marketplace])
+  @@index([category])
+  @@index([sellerName])
+  @@index([scrapedAt])
+}
+
+// Keywords for scraping
+model Keyword {
+  id          String    @id @default(uuid())
+  value       String    @unique
+  isActive    Boolean   @default(true)
+  category    String?
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   String
+  user        User      @relation(fields: [createdBy], references: [id])
+  
+  @@index([value])
+  @@index([category])
+}
+
+// Scraping tasks
+model ScrapingTask {
+  id          String       @id @default(uuid())
+  name        String
+  description String?
+  status      TaskStatus   @default(PENDING)
+  progress    Int          @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  error       String?
+  createdBy   String
+  user        User         @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  @@index([status])
+  @@index([createdAt])
+}
+
+// Enums
+enum UserRole {
+  ADMIN
+  USER
+  GUEST
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  CANCELLED
+}

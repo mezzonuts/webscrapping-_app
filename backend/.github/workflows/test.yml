@@ -1,0 +1,65 @@
+name: Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '20'
+        cache: 'npm'
+    
+    - name: Install Dependencies
+      run: npm ci
+      
+    - name: Create .env.test
+      run: |
+        cat > .env.test <<EOL
+        NODE_ENV=test
+        DATABASE_URL=postgresql://test:test@localhost:5432/test_db?schema=public
+        JWT_SECRET=test_secret
+        JWT_EXPIRES_IN=1h
+        JWT_REFRESH_SECRET=test_refresh_secret
+        JWT_REFRESH_EXPIRES_IN=7d
+        EOL
+    
+    - name: Run Prisma Migrations
+      run: |
+        npx prisma generate
+        npx prisma migrate dev --name init --schema=./prisma/schema.prisma
+    
+    - name: Run Tests
+      run: npm test
+      env:
+        NODE_ENV: test
+        DATABASE_URL: postgresql://test:test@localhost:5432/test_db?schema=public
+        JWT_SECRET: test_secret
+        JWT_EXPIRES_IN: 1h
+        JWT_REFRESH_SECRET: test_refresh_secret
+        JWT_REFRESH_EXPIRES_IN: 7d
