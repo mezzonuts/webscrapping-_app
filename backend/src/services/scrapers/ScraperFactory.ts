@@ -1,8 +1,12 @@
 import { TokopediaScraper } from './tokopedia/TokopediaScraper';
 import { ShopeeScraper } from './shopee/ShopeeScraper';
+import { TikTokShopScraper } from './tiktok/TikTokShopScraper';
+import { BukalapakScraper } from './bukalapak/BukalapakScraper';
+import { BlibliScraper } from './blibli/BlibliScraper';
+import { LazadaScraper } from './lazada/LazadaScraper';
 import { BaseScraper, ScraperOptions } from './BaseScraper';
 
-export type Marketplace = 'tokopedia' | 'shopee' | 'tiktok' | 'bukalapak' | 'blibli';
+export type Marketplace = 'tokopedia' | 'shopee' | 'tiktok' | 'bukalapak' | 'blibli' | 'lazada';
 
 type ScraperConstructor = new (options?: ScraperOptions) => BaseScraper;
 
@@ -13,6 +17,10 @@ export class ScraperFactory {
   static {
     this.registerScraper('tokopedia', TokopediaScraper);
     this.registerScraper('shopee', ShopeeScraper as unknown as ScraperConstructor);
+    this.registerScraper('tiktok', TikTokShopScraper as unknown as ScraperConstructor);
+    this.registerScraper('bukalapak', BukalapakScraper as unknown as ScraperConstructor);
+    this.registerScraper('blibli', BlibliScraper as unknown as ScraperConstructor);
+    this.registerScraper('lazada', LazadaScraper as unknown as ScraperConstructor);
   }
 
   /**

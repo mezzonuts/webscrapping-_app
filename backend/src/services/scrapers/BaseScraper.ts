@@ -1,17 +1,12 @@
-import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { Product, ScraperConfig, SearchOptions } from './types';
-import { ProxyConfig, ProxyService } from './proxy.service';
+import { ProxyService } from './proxy.service';
+import { RequestQueue, RequestQueueOptions } from './RequestQueue';
 
 // Export types for external use
 export type { Product, ScraperConfig, SearchOptions } from './types';
 
-export interface ScraperOptions {
-  proxyService?: any; // You might want to type this properly
-  delayBetweenRequests?: number;
-  maxRetries?: number;
+export interface ScraperOptions extends RequestQueueOptions {
   headers?: Record<string, string>;
-  useProxy?: boolean;
-  retryCount?: number;
   timeout?: number;
 }
 
@@ -22,8 +17,7 @@ export interface ScraperConstructor {
 }
 
 export abstract class BaseScraper {
-  protected axios: AxiosInstance;
-  protected proxyService: ProxyService;
+  protected requestQueue: RequestQueue;
   protected options: ScraperOptions;
 
   constructor(
@@ -32,7 +26,9 @@ export abstract class BaseScraper {
   ) {
     this.options = {
       useProxy: true,
-      retryCount: 3,
+      concurrency: 5,
+      maxRetries: 3,
+      delayBetweenRequests: 1000,
       timeout: 30000,
       headers: {
         'User-Agent':
@@ -41,55 +37,21 @@ export abstract class BaseScraper {
       ...options,
     };
 
-    this.axios = axios.create({
-      timeout: this.options.timeout,
-      headers: this.options.headers,
+    this.requestQueue = new RequestQueue({
+      concurrency: this.options.concurrency,
+      delayBetweenRequests: this.options.delayBetweenRequests,
+      maxRetries: this.options.maxRetries,
+      useProxy: this.options.useProxy,
+      proxyService: new ProxyService(),
     });
-
-    this.proxyService = new ProxyService();
   }
 
   protected async makeRequest(url: string, options: any = {}) {
-    let lastError: Error | null = null;
-    const maxRetries = this.options.retryCount || 3;
-
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      try {
-        const requestConfig: any = { ...options };
-
-        if (this.options.useProxy) {
-          const proxy = this.proxyService.getNextProxy();
-          if (proxy) {
-            requestConfig.proxy = {
-              host: proxy.host,
-              port: proxy.port,
-              auth: proxy.auth,
-            };
-          }
-        }
-
-        const response = await this.axios(url, requestConfig);
-        return response.data;
-      } catch (error: any) {
-        lastError = error;
-        console.error(
-          `Attempt ${attempt} failed for ${url}:`,
-          error.message
-        );
-        
-        // Rotate proxy on failure
-        if (this.options.useProxy) {
-          this.proxyService.rotateProxy();
-        }
-        
-        // Add delay between retries
-        if (attempt < maxRetries) {
-          await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
-        }
-      }
-    }
-
-    throw lastError || new Error(`Failed to fetch ${url} after ${maxRetries} attempts`);
+    return this.requestQueue.add(url, {
+      ...options,
+      headers: this.options.headers,
+      timeout: this.options.timeout,
+    });
   }
 
   abstract searchProducts(keyword: string, limit?: number): Promise<ScrapedProduct[]>;

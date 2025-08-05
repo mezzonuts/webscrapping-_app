@@ -34,19 +34,25 @@ export class TikTokShopScraper extends BaseScraper {
         sort_type: 0, // Default to relevancy
       };
 
-      const response = await this.makeRequest<TikTokSearchResponse>(
+      console.log('Making request to:', this.SEARCH_URL, 'with params:', params);
+      const response = await this.makeRequest(
         this.SEARCH_URL,
         { params }
-      );
+      ) as TikTokSearchResponse;
 
-      if (!response.data?.products) {
+      console.log('Received response:', JSON.stringify(response, null, 2));
+
+      if (!response?.data?.products) {
+        console.log('No products found in response');
         return [];
       }
 
+      console.log('Parsing products:', response.data.products.length);
       const products = await Promise.all(
-        response.data.products.map(item => this.parseProduct(item))
+        response.data.products.map((item: any) => this.parseProduct(item))
       );
 
+      console.log('Parsed products:', products.length);
       return products.filter(Boolean) as Product[];
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to search products';
@@ -63,15 +69,15 @@ export class TikTokShopScraper extends BaseScraper {
         throw new Error('Invalid product URL');
       }
 
-      const response = await this.makeRequest<{ data: any }>(
+      const response = await this.makeRequest(
         `${this.PRODUCT_DETAIL_URL}?product_id=${productId}`
-      );
+      ) as TikTokProductResponse;
 
-      if (!response.data?.product) {
+      if (!response?.data?.product) {
         throw new Error('Product not found');
       }
 
-      return this.parseProductDetail({ data: { product: response.data.product } });
+      return this.parseProductDetail(response);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to get product details';
       console.error('Error in getProductDetails:', errorMessage);
@@ -258,37 +264,4 @@ export class TikTokShopScraper extends BaseScraper {
     }
   }
 
-  protected async makeRequest<T>(
-    url: string, 
-    options: AxiosRequestConfig = {},
-    retries = 3
-  ): Promise<T> {
-    try {
-      const timestamp = Date.now();
-      const separator = url.includes('?') ? '&' : '?';
-      const finalUrl = `${url}${separator}_t=${timestamp}`;
-      
-      // Use the axios instance from BaseScraper
-      const response = await this.axios.request<T>({
-        ...options,
-        url: finalUrl,
-        headers: {
-          ...options.headers,
-        },
-      });
-      
-      return response.data;
-    } catch (error: unknown) {
-      if (retries > 0 && axios.isAxiosError(error) && error.response?.status === 429) {
-        const backoffTime = Math.pow(2, 4 - retries) * 1000;
-        await new Promise(resolve => setTimeout(resolve, backoffTime));
-        return this.makeRequest<T>(url, options, retries - 1);
-      }
-      if (error instanceof Error) {
-        console.error(`Request to ${url} failed: ${error.message}`);
-        throw new Error(`Request to ${url} failed: ${error.message}`);
-      }
-      throw new Error('An unknown error occurred during the request');
-    }
-  }
 }

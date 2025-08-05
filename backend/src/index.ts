@@ -3,6 +3,10 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import path from 'path';
+import swaggerUi from 'swagger-ui-express';
+import { specs } from './config/swagger';
+import userRoutes from './routes/user.routes';
+import './config/database';
 import { PrismaClient } from '@prisma/client';
 
 // Load environment variables
@@ -10,7 +14,8 @@ dotenv.config();
 
 // Create Express app
 const app = express();
-const PORT = process.env.PORT || 5000;
+app.use(express.json());
+//const PORT = process.env.PORT || 5000;
 
 // CORS configuration
 const corsOptions = {
@@ -30,17 +35,27 @@ app.use(cookieParser());
 import authRoutes from './routes/auth.routes';
 import keywordRoutes from './routes/keyword.routes';
 import scraperRoutes from './routes/scraper.routes';
+import marketplaceRoutes from './routes/marketplace.routes';
 
 // API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/keywords', keywordRoutes);
 app.use('/api/scraper', scraperRoutes);
+app.use('/api/marketplace', marketplaceRoutes);
+app.use('/api/users', userRoutes);
+
+// API Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, { explorer: true }));
 
 // Basic route
 app.get('/', (req: Request, res: Response) => {
   res.send('Web Scraping API is running');
 });
 
+const PORT = process.env.PORT || 3000
+app.listen(PORT, () => {
+  console.log(`Server localhost is running on port : ${PORT}`);
+});
 // Health check endpoint
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ 
